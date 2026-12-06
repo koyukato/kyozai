@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>教材置き場</title>
+<style>
+  /* VOICE: ゆるい手描きイラストが主役の、方眼ノートに貼ったステッカー帳
+     IDEA: 方眼紙のノートに、教材カードをシールのように貼っていく
+     PICTURE: ヘッダーの「33の魚」（押すと虹色に光る）と、カードからのぞくキャラたち
+     COLOUR/TYPE: 白い方眼＋黒い線（イラストと同じ太線）、単元ごとにはっきりした色。外部フォントなし
+     LAYOUT: 左にタイトル、右に魚とふきだし。下にカードの格子。狭い画面では縦に積む */
+  :root{
+    --paper:#fdfdfb; --grid:#e3ecf3; --ink:#1b1b1b; --muted:#5a5f66; --line:#1b1b1b;
+    --hl:#ffe45c; --accent:#19a463; --warn:#c2410c;
+    --u1:#19a463; --u2:#e8457a; --u3:#2f7de1; --u4:#f29a1b; --kyotsu:#8b5cf6; --tankyu:#0fb0ad; --other:#8a8f98;
+    --font:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Hiragino Maru Gothic ProN","Hiragino Sans",system-ui,sans-serif;
+    color-scheme:light;
+  }
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0}
+  body{color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.6;overflow-x:clip;
+    background-color:var(--paper);
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+    background-size:24px 24px}
+  .wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+  img{display:block;max-width:100%}
+</style>
+</head>
+<body>
+
+<style>
+  header .wrap{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 28px;align-items:center;padding-top:26px;padding-bottom:10px}
+  h1{margin:0;font-size:clamp(1.9rem,5vw,3rem);line-height:1.1;font-weight:700;letter-spacing:.02em}
+  h1 span{background:linear-gradient(transparent 58%,var(--hl) 58%,var(--hl) 92%,transparent 92%);padding:0 .1em}
+  .sub{margin:10px 0 0;font-size:1rem;color:var(--muted)}
+  .where{display:inline-block;margin-top:12px;font-size:.8rem;border:2px solid var(--line);border-radius:999px;padding:2px 12px;background:#fff}
+  .mascot{display:flex;align-items:center;gap:6px}
+  .bubble{position:relative;background:#fff;border:2.5px solid var(--line);border-radius:22px;padding:10px 16px;font-weight:700;font-size:1rem;max-width:15em;min-height:2.9em;display:flex;align-items:center}
+  .bubble::after{content:"";position:absolute;right:-13px;top:50%;width:18px;height:18px;background:#fff;border-right:2.5px solid var(--line);border-top:2.5px solid var(--line);transform:translateY(-50%) rotate(45deg) skew(12deg,12deg)}
+  .fishbtn{border:0;background:none;padding:0;cursor:pointer;width:150px;height:150px;border-radius:50%;position:relative;flex:none}
+  .fishbtn img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transition:opacity .25s,transform .25s}
+  .fishbtn .rb{opacity:0;border-radius:50%;object-fit:cover;transform:scale(.8)}
+  .fishbtn.on .rb{opacity:1;transform:scale(1)}
+  .fishbtn.on .plain{opacity:0}
+  .fishbtn:hover .plain{transform:rotate(-6deg)}
+  .fishbtn:focus-visible{outline:3px solid var(--u3);outline-offset:4px}
+  .pop{animation:pop .45s ease}
+  @keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.12) rotate(-4deg)}100%{transform:scale(1)}}
+  @media (max-width:640px){
+    header .wrap{grid-template-columns:1fr}
+    .mascot{justify-content:flex-end}
+    .fishbtn{width:110px;height:110px}
+    .bubble{font-size:.92rem}
+  }
+</style>
+<header>
+  <div class="wrap">
+    <div>
+      <h1><span id="siteTitle">教材置き場</span></h1>
+      <p class="sub" id="siteSub"></p>
+      <span class="where" id="where"></span>
+    </div>
+    <div class="mascot">
+      <p class="bubble" id="serifu" aria-live="polite">どれで学ぶ？</p>
+      <button class="fishbtn" id="fish" type="button" aria-label="魚をおす">
+        <img class="plain" src="assets/illust/sakana.png" alt="">
+        <img class="rb" src="assets/illust/sakana-rainbow.jpg" alt="">
+      </button>
+    </div>
+  </div>
+</header>
+
+<style>
+  .controls{position:sticky;top:0;z-index:5;padding:12px 0;background:rgba(253,253,251,.94);border-bottom:2.5px solid var(--line);backdrop-filter:blur(2px)}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .search{flex:1 1 260px;position:relative}
+  .search input{width:100%;font:inherit;padding:10px 12px 10px 38px;border:2.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:18px;height:18px;stroke:var(--ink)}
+  select{font:inherit;padding:9px 10px;border:2.5px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  .chips{margin-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+  .chip{font:inherit;font-size:.9rem;font-weight:700;cursor:pointer;border:2px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:3px 13px 3px 10px;display:inline-flex;align-items:center;gap:6px;min-height:36px}
+  .chip i{width:11px;height:11px;border-radius:50%;background:var(--c,var(--ink));border:1.5px solid var(--line)}
+  .chip[aria-pressed="true"]{background:var(--c,var(--ink));color:#fff;box-shadow:2px 2px 0 var(--line)}
+  .chip[aria-pressed="true"] i{background:#fff}
+  .chip .n{font-weight:400;opacity:.75;font-size:.8rem}
+  .toggle{display:inline-flex;gap:6px;align-items:center;font-size:.88rem;cursor:pointer;user-select:none;min-height:40px}
+  .toggle input{width:18px;height:18px;accent-color:var(--ink)}
+  input:focus-visible,select:focus-visible,.chip:focus-visible,.card a:focus-visible{outline:3px solid var(--u3);outline-offset:2px}
+</style>
+<div class="controls">
+  <div class="wrap">
+    <div class="row">
+      <label class="search" for="q">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" placeholder="教材名・キーワードで探す（例：Python、回帰直線）" aria-label="教材を検索">
+      </label>
+      <select id="type" aria-label="種類で絞り込む"><option value="">すべての種類</option></select>
+      <label class="toggle" for="teacher"><input id="teacher" type="checkbox">先生向けも表示</label>
+    </div>
+    <div class="chips" id="units" role="group" aria-label="単元で絞り込む"></div>
+  </div>
+</div>
+
+<style>
+  .meta{margin:18px 0 4px;color:var(--muted);font-size:.9rem;font-weight:700}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:34px 22px;padding:28px 0 48px}
+  .card{background:#fff;border:2.5px solid var(--line);border-radius:16px;padding:16px 18px 14px;display:flex;flex-direction:column;gap:8px;position:relative;
+    box-shadow:5px 5px 0 var(--c,var(--other));transition:transform .15s,box-shadow .15s}
+  .card:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--c,var(--other))}
+  .card:nth-child(3n+1){transform:rotate(-.4deg)} .card:nth-child(3n+2){transform:rotate(.35deg)}
+  .card:nth-child(3n+1):hover,.card:nth-child(3n+2):hover{transform:translate(-2px,-2px)}
+  .card.draft{background:#f6f6f3;box-shadow:5px 5px 0 #c9ccd1}
+  .unit{align-self:flex-start;font-size:.76rem;font-weight:700;border:2px solid var(--c);color:var(--ink);border-radius:999px;padding:0 10px;background:#fff}
+  .card h2{margin:0;font-size:1.15rem;line-height:1.4;padding-right:48px}
+  .card h2 a{text-decoration:none;color:inherit}
+  .card h2 a::after{content:"";position:absolute;inset:0;border-radius:16px}
+  .card h2 a:hover{text-decoration:underline;text-decoration-thickness:2px}
+  .desc{margin:0;font-size:.9rem;color:var(--muted)}
+  .chara{position:absolute;right:-10px;top:-38px;width:74px;height:84px;object-fit:contain;object-position:bottom;pointer-events:none;transform:rotate(6deg);transform-origin:bottom center}
+  .card:hover .chara{animation:wiggle .6s ease}
+  @keyframes wiggle{25%{transform:rotate(-4deg)}60%{transform:rotate(10deg)}100%{transform:rotate(6deg)}}
+  .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+  .b{font-size:.74rem;border:1.5px solid var(--line);border-radius:6px;padding:0 7px;white-space:nowrap;background:#fff}
+  .b.new{background:var(--hl);font-weight:700}
+  .b.net{border-color:var(--warn);color:var(--warn);font-weight:700}
+  .b.draft{background:#e5e7eb;font-weight:700}
+  .b.teacher{background:var(--ink);color:#fff}
+  .b.date{border-color:transparent;color:var(--muted);padding-left:0}
+  .note{position:relative;z-index:1;font-size:.82rem;background:#f1f7ff;border:1.5px dashed var(--u3);border-radius:8px;padding:6px 10px;margin:0}
+  .editbtn{position:absolute;z-index:2;right:12px;bottom:12px;font-size:.8rem;font-weight:700;text-decoration:none;color:var(--ink);background:#fff;border:2px solid var(--line);border-radius:8px;padding:2px 10px}
+  .editbtn:hover{background:var(--hl)}
+  .card:has(.editbtn) .badges{padding-right:56px}
+  .empty{grid-column:1/-1;display:grid;justify-items:center;gap:6px;padding:20px 0 30px;text-align:center}
+  .empty img{width:min(260px,70vw)}
+  .empty b{font-size:1.15rem}
+  .empty span{color:var(--muted);font-size:.9rem}
+</style>
+<main class="wrap">
+  <p class="meta" id="meta" aria-live="polite"></p>
+  <div class="grid" id="grid"></div>
+</main>
+
+<style>
+  footer{border-top:2.5px solid var(--line);background:#fff}
+  footer .wrap{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;justify-content:space-between;padding-top:14px;padding-bottom:18px}
+  .foot-l{display:flex;align-items:flex-end;gap:14px}
+  .foot-l img{width:118px}
+  .foot-l p{margin:0 0 6px;font-size:.85rem;color:var(--muted)}
+  .foot-r{font-size:.8rem;color:var(--muted);margin:0 0 6px}
+  .foot-r .b{font-size:.72rem}
+  noscript div{max-width:640px;margin:40px auto;padding:16px;background:#fff;border:2.5px solid var(--line);border-radius:12px}
+</style>
+<footer>
+  <div class="wrap">
+    <div class="foot-l">
+      <img src="assets/illust/kaeru-doudatta.png" alt="">
+      <p><span id="foot"></span><a id="kanriLink" href="kanri.html" hidden>　／　教材の追加・管理</a></p>
+    </div>
+    <p class="foot-r"><span class="b net">ネット必要</span> の教材は、校内ネットワークでは開けない場合があります。</p>
+  </div>
+</footer>
+
+<noscript><div>この一覧を表示するには JavaScript を有効にしてください。</div></noscript>
+
+<script src="materials.js"></script>
+<script>
+{
+  const SITE=window.SITE||{}, UNITS=window.UNITS||[], TYPES=window.TYPES||{}, CHARAS=window.CHARAS||{}, ALL=(window.MATERIALS||[]).slice();
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const unitOf=k=>UNITS.find(u=>u.key===k)||{key:'other',label:'その他'};
+  const store={get(k){try{return localStorage.getItem(k);}catch(e){return null;}},set(k,v){try{localStorage.setItem(k,v);}catch(e){}}};
+
+  // サイト名など
+  document.title=SITE.title||'教材置き場';
+  $('siteTitle').textContent=SITE.title||'教材置き場';
+  $('siteSub').textContent=SITE.subtitle||'';
+  const local=location.protocol==='file:';
+  $('where').textContent=local?'校内版（共有フォルダから表示中）':'Web版';
+  $('foot').textContent=(SITE.author?SITE.author+' ／ ':'')+'教材数 '+ALL.filter(m=>!m.forTeacher&&m.type!=='doc').length;
+
+  // 魚のセリフ（materials.js の SITE.serifu で変えられる）
+  const SERIFU=(SITE.serifu&&SITE.serifu.length)?SITE.serifu:['どれで学ぶ？'];
+  $('serifu').textContent=SERIFU[0];
+  let si=0;
+  $('fish').addEventListener('click',()=>{
+    const f=$('fish');f.classList.toggle('on');f.classList.remove('pop');void f.offsetWidth;f.classList.add('pop');
+    si=(si+1+Math.floor(Math.random()*(SERIFU.length-1||1)))%SERIFU.length;$('serifu').textContent=SERIFU[si];
+  });
+
+  // 状態（URLの ?u=u3&q=Python でも指定できる）
+  const P=new URLSearchParams(location.search);
+  const st={q:P.get('q')||'',unit:P.get('u')||'',type:P.get('t')||'',teacher:P.get('teacher')==='1'||store.get('kyozai-teacher')==='1'};
+  if(P.get('teacher')==='1')store.set('kyozai-teacher','1');
+  $('q').value=st.q;$('teacher').checked=st.teacher;
+  Object.keys(TYPES).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=TYPES[k];$('type').appendChild(o);});
+  $('type').value=st.type;
+
+  const isTeacher=m=>!!m.forTeacher||m.type==='doc';
+  const daysAgo=d=>{const t=Date.parse(d);return isNaN(t)?Infinity:(Date.now()-t)/864e5;};
+  // 新しい順。ただし「準備中」は最後にまわす
+  ALL.sort((a,b)=>((a.status==='準備中')-(b.status==='準備中'))||String(b.updated||'').localeCompare(String(a.updated||'')));
+
+  // カードからのぞくキャラ：chara 指定があればそれ、なければ教材名から決める（2枚に1枚くらい）
+  // おまかせで出すキャラ：登録されているキャラ全部（看板の魚・ガーン・「どうだった？」の絵は除く）
+  const AUTO=Object.keys(CHARAS).filter(k=>!/^(sakana|gaan)$|doudatta/.test(k));
+  function charaOf(m){
+    if(m.chara==='none')return '';
+    if(m.chara&&CHARAS[m.chara])return CHARAS[m.chara];
+    if(m.status==='準備中'&&CHARAS['sakana-ashi'])return CHARAS['sakana-ashi'];
+    let h=0;for(const c of String(m.title))h=(h*31+c.charCodeAt(0))>>>0;
+    return h%2===0&&AUTO.length?(CHARAS[AUTO[(h>>>1)%AUTO.length]]||''):'';}
+
+  function match(m,ignoreUnit){
+    if(!st.teacher&&isTeacher(m))return false;
+    if(!ignoreUnit&&st.unit&&(m.unit||'other')!==st.unit)return false;
+    if(st.type&&m.type!==st.type)return false;
+    if(st.q){const hay=[m.title,m.desc,(m.tags||[]).join(' '),unitOf(m.unit).label,TYPES[m.type]].join(' ').toLowerCase();
+      if(!st.q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.includes(w)))return false;}
+    return true;}
+
+  const cvar=k=>'var(--'+(UNITS.some(x=>x.key===k)?k:'other')+')';
+  function renderChips(){
+    const base=ALL.filter(m=>match(m,true));
+    const cnt=k=>base.filter(m=>(m.unit||'other')===k).length;
+    const list=[{key:'',label:'すべて',n:base.length}].concat(UNITS.map(u=>({key:u.key,label:u.label,n:cnt(u.key)})).filter(u=>u.n>0||u.key===st.unit));
+    $('units').innerHTML=list.map(u=>'<button class="chip" type="button" data-u="'+esc(u.key)+'" aria-pressed="'+(st.unit===u.key)+'"'+(u.key?' style="--c:'+cvar(u.key)+'"':'')+'>'+(u.key?'<i></i>':'')+esc(u.label)+'<span class="n">'+u.n+'</span></button>').join('');}
+
+  function card(m){
+    const u=unitOf(m.unit), draft=m.status==='準備中', ext=/^https?:\/\//.test(m.path||''), ch=charaOf(m);
+    const b=[];
+    b.push('<span class="b">'+esc(TYPES[m.type]||m.type||'')+'</span>');
+    if(draft)b.push('<span class="b draft">準備中</span>');
+    else if(daysAgo(m.updated)<=30)b.push('<span class="b new">NEW</span>');
+    if(m.offline===false||ext)b.push('<span class="b net">ネット必要</span>');
+    if(isTeacher(m))b.push('<span class="b teacher">先生向け</span>');
+    if(m.updated)b.push('<span class="b date">更新 '+esc(m.updated.replace(/-/g,'/'))+'</span>');
+    return '<article class="card'+(draft?' draft':'')+'" style="--c:'+cvar(m.unit)+'">'+
+      (ch?'<img class="chara" src="'+esc(ch)+'" alt="" loading="lazy">':'')+
+      '<span class="unit">'+esc(u.label)+'</span>'+
+      '<h2>'+(draft?esc(m.title):'<a href="'+esc(m.path)+'" target="_blank" rel="noopener">'+esc(m.title)+'</a>')+'</h2>'+
+      (m.desc?'<p class="desc">'+esc(m.desc)+'</p>':'')+
+      (st.teacher&&m.note?'<p class="note"><b>先生用メモ</b>　'+esc(m.note)+'</p>':'')+
+      '<div class="badges">'+b.join('')+'</div>'+
+      (st.teacher?'<a class="editbtn" href="kanri.html?edit='+encodeURIComponent(m.path||'')+'">編集</a>':'')+'</article>';}
+
+  function render(){
+    $('kanriLink').hidden=!st.teacher;
+    renderChips();
+    const list=ALL.filter(m=>match(m,false));
+    $('grid').innerHTML=(list.length?list.map(card).join(''):
+      '<div class="empty"><img src="'+esc(CHARAS.gaan||'assets/illust/gaan.png')+'" alt=""><b>見つかりませんでした…</b><span>キーワードを短くするか、単元を「すべて」にしてみよう</span></div>');
+    const cond=[st.unit&&unitOf(st.unit).label,st.type&&TYPES[st.type],st.q&&'「'+st.q+'」'].filter(Boolean);
+    $('meta').textContent=(cond.length?cond.join('・')+'：':'')+list.length+'件';
+    const p=new URLSearchParams();if(st.unit)p.set('u',st.unit);if(st.type)p.set('t',st.type);if(st.q)p.set('q',st.q);
+    try{history.replaceState(null,'',location.pathname+(p.toString()?'?'+p:''));}catch(e){}}
+
+  $('units').addEventListener('click',e=>{const b=e.target.closest('[data-u]');if(!b)return;st.unit=b.dataset.u;render();});
+  $('q').addEventListener('input',()=>{st.q=$('q').value.trim();render();});
+  $('type').addEventListener('change',()=>{st.type=$('type').value;render();});
+  $('teacher').addEventListener('change',()=>{st.teacher=$('teacher').checked;store.set('kyozai-teacher',st.teacher?'1':'0');render();});
+  render();
+}
+</script>
+</body>
+</html>

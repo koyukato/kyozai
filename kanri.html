@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>教材の追加・管理</title>
+<style>
+  /* VOICE: 一覧ページと同じ「方眼ノート＋太線」。先生が手早く使う作業画面なので、飾りはキャラだけ
+     IDEA: ノートに教材カードを1枚書き足すための記入用紙
+     PICTURE: 足の生えた魚が見出しの横に立つ。保存できたら虹色の魚、失敗したらガーン
+     COLOUR/TYPE: 白い方眼、黒い線、確定ボタンだけ緑。外部フォントなし
+     LAYOUT: ①フォルダ → ②教材の情報 → ③登録済み の順に縦に並べる */
+  :root{--paper:#fdfdfb;--grid:#e3ecf3;--ink:#1b1b1b;--muted:#5a5f66;--ok:#19a463;--err:#c2410c;--hl:#ffe45c;--blue:#2f7de1;
+    --font:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo",system-ui,sans-serif;color-scheme:light}
+  @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+  *{box-sizing:border-box;min-width:0}
+  html,body{margin:0}
+  body{color:var(--ink);font:16px/1.6 var(--font);background:var(--paper);overflow-x:clip;
+    background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+  .wrap{max-width:860px;margin:0 auto;padding:0 16px 60px}
+  img{display:block;max-width:100%}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+  header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;padding:20px 0 6px}
+  .back{font-size:.9rem;color:var(--ink)}
+  h1{margin:6px 0 0;font-size:clamp(1.6rem,4.5vw,2.3rem);line-height:1.15}
+  h1 span{background:linear-gradient(transparent 58%,var(--hl) 58%,var(--hl) 92%,transparent 92%)}
+  .lead{margin:6px 0 0;color:var(--muted);font-size:.95rem}
+  header img{width:110px;flex:none}
+  @media (max-width:560px){header img{width:80px}}
+</style>
+<header>
+  <div>
+    <a class="back" href="index.html?teacher=1">← 教材一覧へ</a>
+    <h1><span>教材の追加・管理</span></h1>
+    <p class="lead">教材ファイルを選んでフォームに書くだけで、置き場所へのコピーと一覧への登録を自動でやります。</p>
+  </div>
+  <img src="assets/illust/sakana-ashi.png" alt="">
+</header>
+
+<style>
+  .panel{background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:18px;margin-top:22px;box-shadow:5px 5px 0 var(--c,#c9ccd1)}
+  .panel h2{margin:0 0 10px;font-size:1.15rem;display:flex;align-items:center;gap:10px}
+  .num{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#fff;font-size:.95rem;flex:none}
+  .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+  button{font:inherit;font-weight:700;cursor:pointer;border:2.5px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);padding:8px 16px;min-height:44px}
+  button.go{background:var(--ok);color:#fff;box-shadow:3px 3px 0 var(--ink)}
+  button.go:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+  button.sm{font-size:.85rem;padding:4px 10px;min-height:36px;border-width:2px}
+  button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+  button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .status{font-size:.92rem}
+  .status b{background:var(--hl);padding:0 4px}
+  .warn{border:2px dashed var(--err);border-radius:10px;padding:10px 12px;color:var(--err);font-size:.92rem;margin:10px 0 0}
+  .muted{color:var(--muted);font-size:.85rem;margin:8px 0 0}
+</style>
+<section class="panel" style="--c:var(--blue)">
+  <h2><span class="num">1</span>教材置き場のフォルダを選ぶ</h2>
+  <div class="row">
+    <button id="pick" type="button">フォルダを選ぶ</button>
+    <button id="reuse" type="button" hidden></button>
+    <span class="status" id="dirStatus">まだ選んでいません</span>
+  </div>
+  <p class="muted">手元の <b>kyozai-site</b> フォルダ（index.html と materials.js が入っているフォルダ）を選び、「編集を許可」を押してください。書き換わるのはそのフォルダの中だけです。</p>
+  <p class="warn" id="unsupported" hidden>このブラウザではフォルダに書き込めません。<b>Edge</b> か <b>Chrome</b> でこのページを開いてください。</p>
+</section>
+
+<style>
+  form{display:grid;gap:14px}
+  label,.lbl{display:grid;gap:4px;font-size:.9rem;font-weight:700}
+  label small,.lbl small{font-weight:400;color:var(--muted)}
+  input[type=text],input[type=url],select,textarea{font:inherit;font-size:16px;font-weight:400;padding:9px 11px;border:2px solid var(--ink);border-radius:10px;background:#fff;color:var(--ink);width:100%}
+  input[type=text]:disabled{background:#f1f1ee;color:var(--muted)}
+  textarea{min-height:68px;resize:vertical}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media (max-width:600px){.two{grid-template-columns:1fr}}
+  .seg{display:flex;flex-wrap:wrap;gap:8px}
+  .seg label{display:flex;align-items:center;gap:6px;font-weight:700;font-size:.9rem;border:2px solid var(--ink);border-radius:999px;padding:5px 14px;cursor:pointer;background:#fff;min-height:40px}
+  .seg input{accent-color:var(--ink);width:16px;height:16px}
+  .seg label:has(input:checked){background:var(--ink);color:#fff}
+  .src{border:2px dashed #b9bec5;border-radius:12px;padding:12px;display:grid;gap:8px}
+  .src input[type=file]{font:inherit;font-size:.9rem}
+  .fileinfo{font-size:.85rem;color:var(--muted);margin:0}
+  .charas{display:flex;flex-wrap:wrap;gap:8px}
+  .charas label{display:grid;justify-items:center;gap:2px;width:86px;border:2px solid #d5d8dc;border-radius:12px;padding:6px 4px;cursor:pointer;font-weight:400;font-size:.78rem;background:#fff}
+  .charas img{width:56px;height:56px;object-fit:contain}
+  .charas .ph{width:56px;height:56px;display:grid;place-items:center;font-size:1.4rem;color:var(--muted)}
+  .charas input{position:absolute;opacity:0;pointer-events:none}
+  .charas label:has(input:checked){border-color:var(--ink);box-shadow:3px 3px 0 var(--hl);background:#fffbe0}
+  .charas label:has(input:focus-visible){outline:3px solid var(--blue);outline-offset:2px}
+  .checks{display:flex;flex-wrap:wrap;gap:6px 20px}
+  .checks label{display:flex;gap:6px;align-items:center;font-weight:400;font-size:.92rem;min-height:36px}
+  .checks input{width:18px;height:18px;accent-color:var(--ink)}
+  .editing{background:var(--hl);border:2px solid var(--ink);border-radius:10px;padding:6px 12px;font-weight:700;font-size:.92rem;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+</style>
+<section class="panel" style="--c:var(--ok)">
+  <h2><span class="num">2</span><span id="formTitle">教材の情報を書く</span></h2>
+  <form id="f" autocomplete="off" novalidate>
+    <div class="editing" id="editBar" hidden><span id="editLabel"></span><button class="sm" type="button" id="cancelEdit">編集をやめる</button></div>
+
+    <div class="lbl">教材のファイル
+      <div class="seg" role="radiogroup" aria-label="教材のファイルの種類">
+        <label id="modeKeepL" hidden><input type="radio" name="mode" value="keep">ファイルは変えない</label>
+        <label><input type="radio" name="mode" value="file" checked>ファイル1つ（HTML・PDF）</label>
+        <label><input type="radio" name="mode" value="folder">フォルダごと（画像やCSVも使う）</label>
+        <label><input type="radio" name="mode" value="url">Web上のURL</label>
+      </div>
+    </div>
+    <div class="src">
+      <div id="srcFile"><input id="file" type="file" accept=".html,.htm,.pdf" aria-label="教材のファイル"></div>
+      <div id="srcFolder" hidden><input id="folderIn" type="file" webkitdirectory multiple aria-label="教材のフォルダ"></div>
+      <div id="srcUrl" hidden><input id="url" type="url" placeholder="https://" aria-label="教材のURL"></div>
+      <p class="fileinfo" id="fileInfo">HTMLは置き場所で index.html という名前になります。</p>
+    </div>
+
+    <label for="title">教材名<input id="title" type="text" placeholder="例：二分探索シミュレーター"></label>
+    <label for="desc">説明 <small>1〜2行。生徒も読みます</small><textarea id="desc"></textarea></label>
+    <div class="two">
+      <label for="unit">単元<select id="unit"></select></label>
+      <label for="type">種類<select id="type"></select></label>
+    </div>
+    <div class="two">
+      <label for="folder">置き場所のフォルダ名 <small>半角の小文字・数字・ハイフン</small><input id="folder" type="text" placeholder="例：nibun-tansaku"></label>
+      <label for="tags">キーワード <small>読点（、）かスペースで区切る</small><input id="tags" type="text" placeholder="例：探索、アルゴリズム"></label>
+    </div>
+    <div class="lbl">カードからのぞくキャラ <small><a href="#charaPanel">＋ 新しいキャラを追加する</a></small>
+      <div class="charas" id="charas" role="radiogroup" aria-label="カードのキャラ"></div>
+    </div>
+    <label for="note">先生用メモ <small>任意。一覧で「先生向けも表示」のときだけ見える</small><textarea id="note"></textarea></label>
+    <div class="checks">
+      <label for="addBack"><input id="addBack" type="checkbox" checked>教材に「一覧へ」ボタンを付ける</label>
+      <label for="net"><input id="net" type="checkbox">インターネットが必要</label>
+      <label for="teach"><input id="teach" type="checkbox">先生向け（ふだんは非表示）</label>
+      <label for="draft"><input id="draft" type="checkbox">準備中</label>
+      <label for="bump" id="bumpL" hidden><input id="bump" type="checkbox" checked>更新日を今日にする</label>
+    </div>
+    <div class="row"><button class="go" id="save" type="submit">教材置き場に追加する</button></div>
+  </form>
+</section>
+
+<style>
+  .msg{display:flex;align-items:center;gap:14px;margin-top:22px;background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:12px 16px}
+  .msg img{width:96px;flex:none;border-radius:50%}
+  .msg.err{border-color:var(--err)}
+  .msg p{margin:0}
+  .msg b{font-size:1.05rem}
+  .msg ul{margin:6px 0 0;padding-left:1.2em;font-size:.9rem}
+</style>
+<div class="msg" id="msg" hidden aria-live="polite"></div>
+
+<style>
+  .list{display:grid;gap:8px}
+  .item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;border:2px solid var(--ink);border-radius:12px;padding:8px 12px;background:#fff}
+  .item b{display:block;line-height:1.35}
+  .item small{color:var(--muted)}
+  .item .btns{display:flex;gap:6px}
+  .empty{color:var(--muted);font-size:.92rem;margin:0}
+</style>
+<section class="panel">
+  <h2><span class="num">3</span>登録済みの教材</h2>
+  <div class="list" id="list"><p class="empty">①でフォルダを選ぶと、ここに一覧が出ます。</p></div>
+  <p class="muted">「一覧から外す」は一覧に出なくするだけで、教材のファイルは消しません。</p>
+</section>
+
+<style>
+  .cprev{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:6px 0 4px}
+  .cprev figure{margin:0;display:grid;gap:4px;justify-items:center}
+  .cprev figcaption{font-size:.8rem;color:var(--muted)}
+  .before{width:100%;height:170px;object-fit:contain;background:#fff;border:2px solid #d5d8dc;border-radius:10px}
+  .stage{position:relative;width:100%;height:170px;border:2px solid #d5d8dc;border-radius:10px;overflow:hidden;
+    background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:16px 16px}
+  .mini{position:absolute;left:18px;right:46px;bottom:-10px;top:62px;background:#fff;border:2.5px solid var(--ink);border-radius:14px;box-shadow:5px 5px 0 var(--blue);padding:12px 14px}
+  .mini i{display:block;height:9px;border-radius:5px;background:#e5e7eb;margin-bottom:8px}
+  .mini i:first-child{width:45%;background:#cfe0fa}
+  .mini img{position:absolute;right:-12px;top:-46px;width:84px;height:92px;object-fit:contain;object-position:bottom;transform:rotate(6deg)}
+  .clist{display:flex;flex-wrap:wrap;gap:10px}
+  .citem{display:grid;justify-items:center;gap:4px;width:112px;border:2px solid #d5d8dc;border-radius:12px;padding:8px 6px;background:#fff;text-align:center}
+  .citem img{width:64px;height:64px;object-fit:contain}
+  .citem b{font-size:.8rem;word-break:break-all;line-height:1.3}
+  .citem small{font-size:.72rem;color:var(--muted)}
+  .panel h3{margin:18px 0 8px;font-size:1rem}
+</style>
+<section class="panel" id="charaPanel" style="--c:var(--hl)">
+  <h2><span class="num">＋</span>カードのキャラを追加する</h2>
+  <p class="muted" style="margin:0 0 12px">自分で描いたイラストを選ぶと、カードからのぞくキャラとして使えるようになります。白い背景は自動で透明にして、余白も切り取ります。</p>
+  <div class="two">
+    <label for="cImg">イラストの画像 <small>PNG・JPG（白い紙に描いた線画がいちばんきれいに抜けます）</small><input id="cImg" type="file" accept="image/png,image/jpeg,image/webp"></label>
+    <label for="cName">キャラの名前 <small>日本語でOK（例：ウニ君）</small><input id="cName" type="text" placeholder="例：ウニ君"></label>
+  </div>
+  <div class="checks" style="margin-top:8px"><label for="cTrans"><input id="cTrans" type="checkbox" checked>白い背景を透明にする</label></div>
+  <div class="cprev" id="cPrev" hidden>
+    <figure><img class="before" id="cBefore" alt=""><figcaption>元の画像</figcaption></figure>
+    <figure style="width:100%"><div class="stage"><div class="mini"><i></i><i></i><i></i><img id="cAfter" alt=""></div></div><figcaption>カードでの見え方</figcaption></figure>
+  </div>
+  <div class="row" style="margin-top:10px"><button class="go" id="cSave" type="button">キャラを追加する</button></div>
+  <h3>登録済みのキャラ</h3>
+  <div class="clist" id="cList"><p class="empty">①でフォルダを選ぶと、ここに出ます。</p></div>
+  <p class="muted">「外す」は選択肢から外すだけで、画像のファイルは消しません。そのキャラを使っていたカードは「おまかせ」と同じ扱いになります。</p>
+</section>
+
+<section class="panel">
+  <h2>追加したあとは</h2>
+  <p style="margin:0">手元のフォルダが更新されただけなので、いつもどおり <b>校内の共有フォルダ</b> と <b>GitHub</b> に上書きしてください。<code>_backup</code> フォルダは、書き換える前の教材リストの控えです（上げなくてかまいません）。</p>
+</section>
+
+</div>
+
+<style>
+  .modal{position:fixed;inset:0;background:rgba(27,27,27,.45);display:grid;place-items:center;padding:16px;z-index:50}
+  .modal div{background:#fff;border:2.5px solid var(--ink);border-radius:16px;padding:20px;max-width:440px;width:100%;box-shadow:6px 6px 0 var(--ink)}
+  .modal p{margin:0 0 16px;font-weight:700}
+  .modal .row{justify-content:flex-end}
+</style>
+<div class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="modalText"><div><p id="modalText"></p><div class="row"><button type="button" id="mNo">やめる</button><button type="button" class="go" id="mYes">はい</button></div></div></div>
+
+<script src="materials.js"></script>
+<script>
+{
+  const $=id=>document.getElementById(id);
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const p2=n=>String(n).padStart(2,'0');
+  const today=()=>{const d=new Date();return d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());};
+  const supported=typeof window.showDirectoryPicker==='function';
+  let DIR=null, CUR=null, editIdx=-1;
+  // 一覧ページのカードの「編集」から来たとき（?edit=教材のpath）
+  let pendingEdit=new URLSearchParams(location.search).get('edit');
+
+  /* ---------- フォームの選択肢（materials.js から） ---------- */
+  function fillOptions(src){
+    $('unit').innerHTML=(src.UNITS||[]).map(u=>'<option value="'+esc(u.key)+'">'+esc(u.label)+'</option>').join('');
+    $('type').innerHTML=Object.entries(src.TYPES||{}).map(([k,v])=>'<option value="'+esc(k)+'">'+esc(v)+'</option>').join('');
+    const C=src.CHARAS||{}, keep=document.querySelector('input[name=chara]:checked');
+    const opts=[['','おまかせ',null],['none','なし',null]].concat(Object.keys(C).filter(k=>!/doudatta|gaan/.test(k)).map(k=>[k,k,C[k]]));
+    $('charas').innerHTML=opts.map(([k,l,src],i)=>'<label><input type="radio" name="chara" value="'+esc(k)+'"'+(i===0?' checked':'')+'>'+
+      (src?'<img src="'+esc(src)+'" alt="">':'<span class="ph">'+(k?'—':'？')+'</span>')+esc(l)+'</label>').join('');
+    if(keep){const r=document.querySelector('input[name=chara][value="'+keep.value+'"]');if(r)r.checked=true;}
+  }
+  fillOptions(window);
+
+  /* ---------- メッセージ・確認ダイアログ ---------- */
+  function msg(kind,html){const m=$('msg');m.hidden=false;m.className='msg'+(kind==='err'?' err':'');
+    const img=kind==='ok'?'assets/illust/sakana-rainbow.jpg':kind==='err'?'assets/illust/gaan.png':'';
+    m.innerHTML=(img?'<img src="'+img+'" alt="">':'')+'<div>'+html+'</div>';m.scrollIntoView({behavior:'smooth',block:'center'});}
+  function ask(text,yes){return new Promise(res=>{$('modalText').textContent=text;$('mYes').textContent=yes||'はい';$('modal').hidden=false;$('mYes').focus();
+    const done=v=>{$('modal').hidden=true;$('mYes').onclick=$('mNo').onclick=null;res(v);};$('mYes').onclick=()=>done(true);$('mNo').onclick=()=>done(false);});}
+
+  /* ---------- 前回のフォルダを覚えておく（IndexedDB） ---------- */
+  function idb(mode,fn){return new Promise((res,rej)=>{const r=indexedDB.open('kyozai-kanri',1);
+    r.onupgradeneeded=()=>r.result.createObjectStore('h');
+    r.onsuccess=()=>{const tx=r.result.transaction('h',mode);const q=fn(tx.objectStore('h'));tx.oncomplete=()=>res(q&&q.result);tx.onerror=()=>rej(tx.error);};
+    r.onerror=()=>rej(r.error);});}
+
+  /* ---------- フォルダの読み書き ---------- */
+  async function readText(dir,name){const h=await dir.getFileHandle(name);return (await h.getFile()).text();}
+  async function writeFile(dir,rel,data){const parts=rel.split('/').filter(Boolean);let d=dir;
+    for(const p of parts.slice(0,-1))d=await d.getDirectoryHandle(p,{create:true});
+    const fh=await d.getFileHandle(parts[parts.length-1],{create:true});const w=await fh.createWritable();await w.write(data);await w.close();}
+  async function exists(dir,name){try{await dir.getDirectoryHandle(name);return true;}catch(e){return false;}}
+
+  function evalData(text){const w={};new Function('window',text)(w);if(!Array.isArray(w.MATERIALS))throw new Error('MATERIALS が見つかりません');return w;}
+  async function loadData(){const text=await readText(DIR,'materials.js');CUR=evalData(text);CUR.text=text;fillOptions(CUR);renderList();renderCharas();
+    $('dirStatus').innerHTML='<b>'+esc(DIR.name)+'</b> を使用中（登録 '+CUR.MATERIALS.length+' 件）';
+    if(pendingEdit){const i=CUR.MATERIALS.findIndex(x=>x.path===pendingEdit);pendingEdit=null;if(i>=0)setTimeout(()=>startEdit(i),0);}}
+
+  async function useDir(h){
+    try{await h.getFileHandle('materials.js');await h.getFileHandle('index.html');}
+    catch(e){msg('err','<b>教材置き場のフォルダではないようです</b><p>index.html と materials.js が入っているフォルダ（kyozai-site）を選んでください。</p>');return;}
+    DIR=h;try{await idb('readwrite',s=>s.put(h,'dir'));}catch(e){}
+    try{await loadData();$('reuse').hidden=true;$('msg').hidden=true;}
+    catch(e){DIR=null;msg('err','<b>materials.js を読み込めませんでした</b><p>手で書き換えたときに、カンマや " が抜けていないか確かめてください。（'+esc(e.message)+'）</p>');}
+  }
+  window.kyozaiUseDir=useDir; // 動作確認用
+
+  $('pick').onclick=async()=>{if(!supported)return;
+    try{await useDir(await window.showDirectoryPicker({id:'kyozai',mode:'readwrite'}));}
+    catch(e){if(e.name!=='AbortError')msg('err','<b>フォルダを開けませんでした</b><p>'+esc(e.message)+'</p>');}};
+
+  (async()=>{
+    if(!supported){$('unsupported').hidden=false;$('pick').disabled=true;return;}
+    if(pendingEdit){const x=(window.MATERIALS||[]).find(m=>m.path===pendingEdit);
+      if(x)msg('','<b>「'+esc(x.title)+'」を編集します</b><p>①でフォルダを選ぶと、編集の画面になります。</p>');}
+    try{const h=await idb('readonly',s=>s.get('dir'));
+      if(h){const b=$('reuse');b.hidden=false;b.textContent='前回のフォルダ「'+h.name+'」を使う';
+        b.onclick=async()=>{try{if(await h.requestPermission({mode:'readwrite'})==='granted')await useDir(h);}catch(e){msg('err','<b>前回のフォルダが見つかりません</b><p>「フォルダを選ぶ」から選び直してください。</p>');}};}}
+    catch(e){}
+  })();
+
+  /* ---------- 教材ファイルの選び方 ---------- */
+  const mode=()=>document.querySelector('input[name=mode]:checked').value;
+  function slug(s){return String(s||'').toLowerCase().replace(/\.[a-z0-9]+$/,'').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);}
+  function suggestFolder(name){if(editIdx>=0&&$('folder').value)return;let s=slug(name);
+    if(s.length<3||s==='index'){const d=new Date();s='kyozai-'+d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes());}
+    $('folder').value=s;}
+  function syncMode(){const m=mode();$('srcFile').hidden=m!=='file';$('srcFolder').hidden=m!=='folder';$('srcUrl').hidden=m!=='url';
+    $('folder').disabled=m==='url'||m==='keep';$('addBack').disabled=m==='url'||m==='keep';
+    $('fileInfo').textContent={file:'HTMLは置き場所で index.html という名前になります。PDFはそのままの形で置きます。',folder:'フォルダの中の index.html（なければ最初のHTML）が教材の入口になります。',url:'Web上の教材にリンクします。ファイルはコピーしません。',keep:'登録済みのファイルはそのままで、一覧の情報だけ書き換えます。'}[m];
+    if(m==='url')$('net').checked=true;}
+  document.querySelectorAll('input[name=mode]').forEach(r=>r.addEventListener('change',syncMode));
+  $('file').addEventListener('change',()=>{const f=$('file').files[0];if(!f)return;suggestFolder(f.name);
+    if(!$('title').value){const t=f.name.replace(/\.[^.]+$/,'');if(/[^\x00-\x7f]/.test(t))$('title').value=t;}
+    if(/\.pdf$/i.test(f.name))$('type').value=$('type').querySelector('[value=print]')?'print':$('type').value;
+    $('fileInfo').textContent=f.name+'（'+Math.round(f.size/1024)+' KB）'+(f.size>25*1024*1024?'　※25MBを超えるとGitHubに上げられません':'');});
+  $('folderIn').addEventListener('change',()=>{const fs=[...$('folderIn').files];if(!fs.length)return;const root=fs[0].webkitRelativePath.split('/')[0];suggestFolder(root);
+    const big=fs.filter(f=>f.size>25*1024*1024).length, jp=fs.filter(f=>/[^\x00-\x7f]/.test(f.webkitRelativePath.split('/').slice(1).join('/'))).length;
+    $('fileInfo').textContent='「'+root+'」の '+fs.length+' ファイル'+(big?'　※25MBを超えるファイルが'+big+'個あります':'')+(jp?'　※日本語の名前のファイルが'+jp+'個あります（Web版で開けないことがあるので、半角英数字の名前がおすすめ）':'');});
+
+  /* ---------- 「一覧へ」ボタンを教材HTMLに入れる ---------- */
+  async function withBack(file,depth){
+    const text=await file.text();
+    if(/kyozai-chara\.js/.test(text)||text.includes('�')||/charset\s*=\s*["']?(shift_jis|sjis|euc-jp)/i.test(text))return file;
+    const tag='<script src="'+'../'.repeat(depth)+'assets/kyozai-chara.js" data-pos="right"><\/script>';
+    const i=text.toLowerCase().lastIndexOf('</body>');
+    return new Blob([i>=0?text.slice(0,i)+tag+'\n'+text.slice(i):text+'\n'+tag+'\n'],{type:'text/html'});}
+
+  /* ---------- materials.js を書き出す ---------- */
+  const KEYS=['title','desc','unit','type','path','updated','offline','tags','chara','forTeacher','status','note'];
+  function clean(m){const o={};
+    KEYS.forEach(k=>{const v=m[k];if(v===undefined||v===null||v===''||(Array.isArray(v)&&!v.length)||(v===false&&k!=='offline'))return;o[k]=v;});
+    Object.keys(m).forEach(k=>{if(!KEYS.includes(k))o[k]=m[k];});return o;}
+  function block(list){return '// ==== 教材リスト ここから（kanri.html が自動で書き換えます。手で直してもOK） ====\nwindow.MATERIALS = [\n'+
+    list.map(m=>'  '+JSON.stringify(clean(m),null,2).replace(/\[\n\s+([^\[\]{}]*?)\n\s+\]/g,(_,s)=>'['+s.replace(/,\n\s+/g,', ')+']').replace(/\n/g,'\n  ')).join(',\n')+'\n];\n// ==== 教材リスト ここまで ====';}
+  function charaBlock(C){return '// ==== キャラ ここから（kanri.html が自動で書き換えます。手で直してもOK） ====\nwindow.CHARAS = '+JSON.stringify(C,null,2)+';\n// ==== キャラ ここまで ====';}
+  // materials.js の「教材リスト」「キャラ」の部分だけを書き換える（ほかの部分はそのまま）
+  async function writeData(list,charas){
+    const old=await readText(DIR,'materials.js');let next=old;
+    if(list){const re=/\/\/ ==== 教材リスト ここから[^\n]*\n[\s\S]*?\/\/ ==== 教材リスト ここまで[^\n]*/;
+      if(re.test(next))next=next.replace(re,()=>block(list));
+      else if(/window\.MATERIALS\s*=\s*\[/.test(next))next=next.replace(/window\.MATERIALS\s*=\s*\[[\s\S]*$/,()=>block(list)+'\n');
+      else next=next.trimEnd()+'\n\n'+block(list)+'\n';}
+    if(charas){const re=/\/\/ ==== キャラ ここから[^\n]*\n[\s\S]*?\/\/ ==== キャラ ここまで[^\n]*/,re2=/window\.CHARAS\s*=\s*\{[\s\S]*?\n\};/;
+      if(re.test(next))next=next.replace(re,()=>charaBlock(charas));
+      else if(re2.test(next))next=next.replace(re2,()=>charaBlock(charas));
+      else throw new Error('materials.js の中に CHARAS（キャラの一覧）が見つかりません');}
+    const chk=evalData(next);
+    if(list&&chk.MATERIALS.length!==list.length)throw new Error('書き出した教材リストの確認に失敗しました');
+    if(charas&&Object.keys(chk.CHARAS||{}).length!==Object.keys(charas).length)throw new Error('書き出したキャラの一覧の確認に失敗しました');
+    await writeFile(DIR,'_backup/materials.js',old);
+    await writeFile(DIR,'materials.js',next);}
+  const writeMaterials=list=>writeData(list,null);
+
+  /* ---------- キャラの追加 ---------- */
+  const SYS_CHARA=['sakana','gaan','uni-doudatta','kaeru-doudatta']; // サイトの決まった場所で使っている絵
+  let cCanvas=null;
+  function loadImg(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=()=>rej(new Error('画像を読み込めませんでした'));img.src=URL.createObjectURL(file);});}
+  // 白い紙に描いた絵 → 外側の白を透明にして余白を切り取り、長い辺を360pxにそろえる
+  function cutout(img,trans){
+    let w=img.naturalWidth,h=img.naturalHeight;const s=Math.min(1,1200/Math.max(w,h));w=Math.max(1,Math.round(w*s));h=Math.max(1,Math.round(h*s));
+    const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,w,h);g.drawImage(img,0,0,w,h);
+    const id=g.getImageData(0,0,w,h),d=id.data,N=w*h;
+    if(trans){
+      const light=new Uint8Array(N);for(let i=0;i<N;i++){const p=i*4;light[i]=(0.299*d[p]+0.587*d[p+1]+0.114*d[p+2])>200?1:0;}
+      let out=new Uint8Array(N);const st=[];
+      for(let x=0;x<w;x++)st.push(x,(h-1)*w+x);for(let y=0;y<h;y++)st.push(y*w,y*w+w-1);
+      while(st.length){const i=st.pop();if(out[i]||!light[i])continue;out[i]=1;const x=i%w;
+        if(x>0)st.push(i-1);if(x<w-1)st.push(i+1);if(i>=w)st.push(i-w);if(i<N-w)st.push(i+w);}
+      for(let k=0;k<2;k++){const nx=out.slice();for(let i=0;i<N;i++){if(out[i])continue;const x=i%w;
+        if((x>0&&out[i-1])||(x<w-1&&out[i+1])||(i>=w&&out[i-w])||(i<N-w&&out[i+w]))nx[i]=1;}out=nx;}
+      for(let i=0;i<N;i++){if(!out[i])continue;const p=i*4,a=255-Math.min(d[p],d[p+1],d[p+2]);
+        if(a<=0){d[p+3]=0;continue;}const f=a/255;
+        for(let ch=0;ch<3;ch++)d[p+ch]=Math.max(0,Math.min(255,Math.round((d[p+ch]-255*(1-f))/f)));d[p+3]=a;}
+      g.putImageData(id,0,0);}
+    let x0=w,y0=h,x1=-1,y1=-1;
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){if(d[(y*w+x)*4+3]>20){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;}}
+    if(x1<0)throw new Error('絵が見つかりませんでした（全部白い画像かもしれません）');
+    const tw=x1-x0+1,th=y1-y0+1,sc=Math.min(1,360/Math.max(tw,th));
+    const o=document.createElement('canvas');o.width=Math.max(1,Math.round(tw*sc));o.height=Math.max(1,Math.round(th*sc));
+    o.getContext('2d').drawImage(c,x0,y0,tw,th,0,0,o.width,o.height);return o;}
+  async function previewChara(){const f=$('cImg').files[0];if(!f){$('cPrev').hidden=true;cCanvas=null;return;}
+    try{const img=await loadImg(f);$('cBefore').src=img.src;cCanvas=cutout(img,$('cTrans').checked);$('cAfter').src=cCanvas.toDataURL('image/png');$('cPrev').hidden=false;
+      if(!$('cName').value){const t=f.name.replace(/\.[^.]+$/,'');if(!/^(img|image|dsc|screenshot|スクリーンショット)?[_\-\s\d]*$/i.test(t))$('cName').value=t;}}
+    catch(e){cCanvas=null;$('cPrev').hidden=true;msg('err','<b>画像を使えませんでした</b><p>'+esc(e.message)+'</p>');}}
+  $('cImg').addEventListener('change',previewChara);
+  $('cTrans').addEventListener('change',previewChara);
+
+  $('cSave').onclick=async()=>{
+    if(!DIR){msg('err','<b>先に①でフォルダを選んでください</b>');return;}
+    const name=$('cName').value.trim(),C=Object.assign({},CUR.CHARAS||{}),errs=[];
+    if(!cCanvas)errs.push('イラストの画像を選んでください');
+    if(!name)errs.push('キャラの名前を書いてください');
+    else if(C[name])errs.push('「'+name+'」という名前のキャラはもういます。別の名前にしてください');
+    else if(/["\\]|^none$/.test(name))errs.push('この名前は使えません');
+    if(errs.length){msg('err','<b>まだ追加できません</b><ul>'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>');return;}
+    const btn=$('cSave');btn.disabled=true;
+    try{
+      const ill=await DIR.getDirectoryHandle('assets',{create:true}).then(a=>a.getDirectoryHandle('illust',{create:true}));
+      let base='chara-'+(slug(name).length>=2?slug(name):(()=>{const d=new Date();return d.getFullYear()+p2(d.getMonth()+1)+p2(d.getDate())+'-'+p2(d.getHours())+p2(d.getMinutes())+p2(d.getSeconds());})()),file=base+'.png',n=2;
+      const has=async fn=>{try{await ill.getFileHandle(fn);return true;}catch(e){return false;}};
+      while(await has(file))file=base+'-'+(n++)+'.png';
+      const blob=await new Promise(r=>cCanvas.toBlob(r,'image/png'));
+      await writeFile(ill,file,blob);
+      C[name]='assets/illust/'+file;
+      await writeData(null,C);await loadData();
+      const r=document.querySelector('input[name=chara][value="'+CSS.escape(name)+'"]');if(r)r.checked=true;
+      $('cImg').value='';$('cName').value='';$('cPrev').hidden=true;cCanvas=null;
+      msg('ok','<b>キャラ「'+esc(name)+'」を追加しました！</b><p><code>assets/illust/'+esc(file)+'</code> に保存しました。教材の「カードからのぞくキャラ」で選べます。「おまかせ」のカードにも出てくるようになります。</p>');
+    }catch(e){msg('err','<b>キャラを追加できませんでした</b><p>'+esc(e.message)+'</p>');}
+    finally{btn.disabled=false;}};
+
+  function renderCharas(){const C=CUR.CHARAS||{},used=k=>CUR.MATERIALS.filter(m=>m.chara===k).length;
+    $('cList').innerHTML=Object.keys(C).map(k=>'<div class="citem"><img src="'+esc(C[k])+'" alt="" loading="lazy"><b>'+esc(k)+'</b>'+
+      (SYS_CHARA.includes(k)?'<small>サイトで使用中</small>':'<small>カード '+used(k)+' 枚</small><button class="sm" type="button" data-cdel="'+esc(k)+'">外す</button>')+'</div>').join('');}
+  $('cList').addEventListener('click',async e=>{const b=e.target.closest('[data-cdel]');if(!b)return;const k=b.dataset.cdel;
+    if(!await ask('キャラ「'+k+'」を選択肢から外しますか？（画像のファイルは消えません）','外す'))return;
+    try{const C=Object.assign({},CUR.CHARAS);delete C[k];await writeData(null,C);await loadData();msg('','<b>キャラ「'+esc(k)+'」を外しました</b>');}
+    catch(err){msg('err','<b>書き換えられませんでした</b><p>'+esc(err.message)+'</p>');}});
+
+  /* ---------- 保存 ---------- */
+  function readForm(){const chara=(document.querySelector('input[name=chara]:checked')||{}).value||'';
+    return {title:$('title').value.trim(),desc:$('desc').value.trim().replace(/\s*\n\s*/g,' '),unit:$('unit').value,type:$('type').value,
+      tags:$('tags').value.split(/[、,，\s]+/).map(s=>s.trim()).filter(Boolean),chara,note:$('note').value.trim().replace(/\s*\n\s*/g,' '),
+      forTeacher:$('teach').checked,status:$('draft').checked?'準備中':'',net:$('net').checked};}
+
+  $('f').addEventListener('submit',async e=>{e.preventDefault();
+    if(!DIR){msg('err','<b>先に①でフォルダを選んでください</b>');return;}
+    const v=readForm(),m=mode(),folder=$('folder').value.trim(),errs=[];
+    if(!v.title)errs.push('教材名を書いてください');
+    if(m==='file'&&!$('file').files[0])errs.push('教材のファイルを選んでください');
+    if(m==='folder'&&!$('folderIn').files.length)errs.push('教材のフォルダを選んでください');
+    if(m==='url'&&!/^https?:\/\/\S+$/.test($('url').value.trim()))errs.push('https:// から始まるURLを書いてください');
+    if((m==='file'||m==='folder')&&!/^[a-z0-9][a-z0-9-]*$/.test(folder))errs.push('フォルダ名は半角の小文字・数字・ハイフンだけにしてください（例：nibun-tansaku）');
+    if(errs.length){msg('err','<b>まだ保存できません</b><ul>'+errs.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>');return;}
+    const btn=$('save');btn.disabled=true;
+    try{
+      const list=CUR.MATERIALS.slice(), prev=editIdx>=0?list[editIdx]:null;
+      let path=prev?prev.path:'', copied=0;
+      if(m==='file'||m==='folder'){
+        const mat=await DIR.getDirectoryHandle('materials',{create:true});
+        const prevFolder=prev&&(String(prev.path).match(/^materials\/([^/]+)\//)||[])[1];
+        if(await exists(mat,folder)&&folder!==prevFolder&&!await ask('「'+folder+'」というフォルダはもうあります。同じ名前のファイルを上書きしますか？','上書きする'))return;
+        const dir=await mat.getDirectoryHandle(folder,{create:true});
+        if(m==='file'){const f=$('file').files[0],ext=(f.name.split('.').pop()||'').toLowerCase(),html=ext==='html'||ext==='htm';
+          const name=html?'index.html':folder+'.'+ext;
+          await writeFile(dir,name,html&&$('addBack').checked?await withBack(f,2):f);copied=1;path='materials/'+folder+'/'+name;}
+        else{const fs=[...$('folderIn').files].filter(f=>!/(^|\/)(\.|Thumbs\.db$|desktop\.ini$)/i.test(f.webkitRelativePath.split('/').slice(1).join('/')));
+          const rel=f=>f.webkitRelativePath.split('/').slice(1).join('/');
+          const htmls=fs.filter(f=>/\.html?$/i.test(rel(f)));
+          const main=htmls.find(f=>rel(f).toLowerCase()==='index.html')||htmls.find(f=>!rel(f).includes('/'))||htmls[0]||fs[0];
+          for(const f of fs){const r=rel(f);const isMain=f===main&&/\.html?$/i.test(r);
+            await writeFile(dir,r,isMain&&$('addBack').checked?await withBack(f,2+r.split('/').length-1):f);copied++;}
+          path='materials/'+folder+'/'+rel(main);}
+      }else if(m==='url')path=$('url').value.trim();
+      const entry=Object.assign({},prev||{},{title:v.title,desc:v.desc,unit:v.unit,type:v.type,path,
+        updated:(!prev||$('bump').checked)?today():prev.updated,offline:!(v.net||/^https?:/.test(path)),tags:v.tags,
+        chara:v.chara,forTeacher:v.forTeacher,status:v.status,note:v.note});
+      if(prev)list[editIdx]=entry;else list.unshift(entry);
+      await writeMaterials(list);
+      const wasEdit=!!prev;await loadData();resetForm();
+      msg('ok','<b>「'+esc(entry.title)+'」を'+(wasEdit?'更新':'追加')+'しました！</b><p>'+(copied?'ファイル '+copied+' 個を <code>'+esc(path.replace(/[^/]+$/,''))+'</code> にコピーしました。':'')+
+        '<a href="index.html?teacher=1">一覧に戻って確かめる</a>。確かめたら、共有フォルダとGitHubにも上書きしてください。</p>');
+    }catch(err){msg('err','<b>保存できませんでした</b><p>'+esc(err.message)+'</p><p>フォルダの「編集を許可」が切れている場合は、①でフォルダを選び直してください。</p>');}
+    finally{btn.disabled=false;}
+  });
+
+  /* ---------- 一覧・編集・外す ---------- */
+  function renderList(){const L=CUR.MATERIALS,U=CUR.UNITS||[],T=CUR.TYPES||{};
+    $('list').innerHTML=L.length?L.map((x,i)=>'<div class="item"><div><b>'+esc(x.title)+(x.status?'（'+esc(x.status)+'）':'')+'</b><small>'+
+      esc((U.find(u=>u.key===x.unit)||{label:'その他'}).label)+' ・ '+esc(T[x.type]||x.type||'')+' ・ 更新 '+esc(x.updated||'—')+'</small></div>'+
+      '<div class="btns"><button class="sm" type="button" data-edit="'+i+'">編集</button><button class="sm" type="button" data-del="'+i+'">一覧から外す</button></div></div>').join('')
+      :'<p class="empty">まだ教材がありません。</p>';}
+  $('list').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.edit!=null)startEdit(+b.dataset.edit);
+    if(b.dataset.del!=null){const i=+b.dataset.del,x=CUR.MATERIALS[i];
+      if(!await ask('「'+x.title+'」を一覧から外しますか？（ファイルは消えません）','外す'))return;
+      try{const list=CUR.MATERIALS.slice();list.splice(i,1);await writeMaterials(list);await loadData();if(editIdx===i)resetForm();
+        msg('','<b>「'+esc(x.title)+'」を一覧から外しました</b><p>元に戻したいときは <code>_backup/materials.js</code> に前の状態が残っています。</p>');}
+      catch(err){msg('err','<b>書き換えられませんでした</b><p>'+esc(err.message)+'</p>');}}});
+
+  function startEdit(i){const x=CUR.MATERIALS[i];editIdx=i;
+    $('editBar').hidden=false;$('editLabel').textContent='「'+x.title+'」を編集中';$('formTitle').textContent='教材の情報を直す';$('save').textContent='変更を保存する';
+    $('modeKeepL').hidden=false;$('bumpL').hidden=false;
+    const ext=/^https?:/.test(x.path||'');document.querySelector('input[name=mode][value='+(ext?'url':'keep')+']').checked=true;
+    $('url').value=ext?x.path:'';$('folder').value=(String(x.path).match(/^materials\/([^/]+)\//)||[])[1]||'';
+    $('title').value=x.title||'';$('desc').value=x.desc||'';$('unit').value=x.unit||'other';$('type').value=x.type||'web';
+    $('tags').value=(x.tags||[]).join('、');$('note').value=x.note||'';
+    $('net').checked=x.offline===false;$('teach').checked=!!x.forTeacher;$('draft').checked=x.status==='準備中';
+    const r=document.querySelector('input[name=chara][value="'+(x.chara||'')+'"]')||document.querySelector('input[name=chara][value=""]');r.checked=true;
+    syncMode();$('f').scrollIntoView({behavior:'smooth',block:'start'});}
+  function resetForm(){editIdx=-1;$('f').reset();$('editBar').hidden=true;$('modeKeepL').hidden=true;$('bumpL').hidden=true;
+    $('formTitle').textContent='教材の情報を書く';$('save').textContent='教材置き場に追加する';syncMode();}
+  $('cancelEdit').onclick=resetForm;
+  syncMode();
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>randomモジュール早見表</title>
+<style>
+  /* A4一枚の早見表。外部フォントなし（校内ネットワークでもそのまま表示できるように） */
+  :root {
+    --paper:#fbfbf9; --ink:#1a2420; --ink-2:#566058; --rule:#dadfd8;
+    --accent:#2f6b45; --accent-soft:#e9f1ea; --warn:#8c551c; --warn-soft:#f8f0e3; --code-bg:#f1f3ef;
+    --f-body:"BIZ UDPGothic","Yu Gothic UI","Yu Gothic","Meiryo","Hiragino Sans",sans-serif;
+    --f-mono:"BIZ UDGothic",Consolas,"MS Gothic",ui-monospace,monospace;
+    color-scheme:light;
+  }
+  @media (prefers-color-scheme: dark){:root{
+    --paper:#131714; --ink:#e7ece7; --ink-2:#9aa89f; --rule:#2b332d; --accent:#7cc094;
+    --accent-soft:#1c2821; --warn:#d8a964; --warn-soft:#2a2218; --code-bg:#1c221d; color-scheme:dark;}}
+  *{box-sizing:border-box}
+  body{background:var(--paper);color:var(--ink);font-family:var(--f-body);line-height:1.6;margin:0}
+  .sheet{max-width:920px;margin:0 auto;padding:28px 16px 40px}
+  .back{font-size:.8rem;color:var(--ink-2);text-decoration:none}
+  .back:hover{text-decoration:underline}
+  .masthead{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px;border-bottom:2.5px solid var(--accent);padding-bottom:10px;margin-top:6px}
+  .masthead h1{font-weight:900;font-size:clamp(1.45rem,4vw,1.9rem);margin:0}
+  .masthead p{margin:2px 0 0;color:var(--ink-2);font-size:.82rem}
+  .import-chip{font-family:var(--f-mono);font-size:.88rem;font-weight:700;background:var(--accent-soft);color:var(--accent);border:1px solid var(--accent);border-radius:3px;padding:5px 12px;white-space:nowrap}
+  h2{font-weight:700;font-size:.95rem;letter-spacing:.08em;margin:22px 0 8px;color:var(--accent);display:flex;align-items:center;gap:10px}
+  h2::after{content:"";flex:1;height:1px;background:var(--rule)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;font-size:.82rem;min-width:560px}
+  thead th{text-align:left;font-size:.72rem;letter-spacing:.06em;color:var(--ink-2);border-bottom:1.5px solid var(--rule);padding:4px 10px 5px 0;white-space:nowrap}
+  tbody td{border-bottom:1px solid var(--rule);padding:6px 10px 6px 0;vertical-align:top}
+  tbody tr:last-child td{border-bottom:none}
+  td.sig{font-family:var(--f-mono);font-size:.8rem;white-space:nowrap;font-weight:700}
+  td.ex{font-family:var(--f-mono);font-size:.76rem;color:var(--ink-2)}
+  .arrow{color:var(--accent);font-weight:700}
+  .dim{color:var(--ink-2)}
+  .cols{display:grid;grid-template-columns:1fr;gap:18px 26px}
+  @media (min-width:720px){.cols{grid-template-columns:1fr 1fr}}
+  .cols>*{min-width:0}
+  ol.traps{margin:0;padding-left:1.3em;font-size:.8rem}
+  ol.traps li{margin-bottom:9px}
+  ol.traps b{color:var(--warn)}
+  code{font-family:var(--f-mono);font-size:.92em;background:var(--code-bg);padding:1px 4px;border-radius:2px}
+  pre{font-family:var(--f-mono);font-size:.76rem;line-height:1.55;background:var(--code-bg);border-left:2px solid var(--accent);margin:0 0 10px;padding:8px 10px;overflow-x:auto}
+  pre .c{color:var(--ink-2)}
+  .ex-label{font-size:.74rem;font-weight:700;letter-spacing:.04em;margin:0 0 3px}
+  .closing{margin-top:20px;background:var(--warn-soft);border:1px solid var(--warn);border-radius:3px;padding:10px 13px;font-size:.78rem}
+  .closing b{color:var(--warn)}
+  footer{margin-top:14px;font-size:.7rem;color:var(--ink-2);text-align:right}
+  @page{size:A4 portrait;margin:12mm}
+  @media print{
+    :root{--paper:#fff;--ink:#000;--ink-2:#444;--rule:#bbb;--accent:#1f5433;--accent-soft:#eef3ee;--warn:#7a4714;--warn-soft:#f6f1e8;--code-bg:#f2f2f0;color-scheme:light}
+    .back{display:none}
+    body{background:#fff;font-size:8.6pt;line-height:1.45}
+    .sheet{max-width:none;padding:0}
+    .masthead h1{font-size:15pt}
+    h2{margin:11px 0 5px;font-size:9pt}
+    table{min-width:0;font-size:7.9pt}
+    tbody td{padding:3.2px 8px 3.2px 0}
+    td.sig{font-size:7.7pt} td.ex{font-size:7.4pt}
+    .cols{grid-template-columns:1fr 1fr;gap:10px 20px}
+    ol.traps{font-size:7.8pt} ol.traps li{margin-bottom:5px}
+    pre{font-size:7.4pt;padding:5px 7px;margin-bottom:6px}
+    .closing{margin-top:10px;padding:7px 10px;font-size:7.8pt}
+    footer{margin-top:8px}
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <div class="masthead">
+    <div>
+      <h1>randomモジュール早見表</h1>
+      <p>Python / 情報Ⅰ　— 乱数を作る命令のまとめ</p>
+    </div>
+    <div class="import-chip">import random</div>
+  </div>
+
+  <h2>主な命令</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>書き方</th><th>何が起きるか</th><th>例</th></tr></thead>
+      <tbody>
+        <tr><td class="sig">random.randint(a, b)</td><td><b>a以上 b以下</b>の整数を1つ返す（bを含む）</td><td class="ex">randint(1,6) <span class="arrow">→</span> 1〜6</td></tr>
+        <tr><td class="sig">random.randrange(a, b)</td><td>a以上 <b>b未満</b>の整数を1つ返す（bを含まない）</td><td class="ex">randrange(0,10) <span class="arrow">→</span> 0〜9</td></tr>
+        <tr><td class="sig">random.randrange(a, b, c)</td><td>a以上 b未満を <b>c飛ばし</b>で返す</td><td class="ex">randrange(0,100,10) <span class="arrow">→</span> 0,10,…,90</td></tr>
+        <tr><td class="sig">random.random()</td><td>0以上 1未満の<b>小数</b>を1つ返す</td><td class="ex">0.7298…</td></tr>
+        <tr><td class="sig">random.uniform(a, b)</td><td>a以上 b以下の<b>小数</b>を1つ返す</td><td class="ex">uniform(1,5) <span class="arrow">→</span> 4.5954…</td></tr>
+        <tr><td class="sig">random.choice(リスト)</td><td>リストから<b>1つ</b>選んで返す</td><td class="ex">choice(te) <span class="arrow">→</span> "パー"</td></tr>
+        <tr><td class="sig">random.choices(リスト, k=n)</td><td>n個選んで<b>リストで</b>返す。同じものが何度も出る</td><td class="ex">choices(te,k=3) <span class="arrow">→</span> ['グー','パー','グー']</td></tr>
+        <tr><td class="sig">random.choices(リスト, weights=重み, k=n)</td><td>出やすさを変えて選ぶ。<b>重み</b>はリストと同じ個数</td><td class="ex">weights=[80,19,1]</td></tr>
+        <tr><td class="sig">random.sample(リスト, n)</td><td>n個選んでリストで返す。<b>同じものは2度出ない</b>（くじ引き）</td><td class="ex">sample(ban,3) <span class="arrow">→</span> [4, 6, 2]</td></tr>
+        <tr><td class="sig">random.shuffle(リスト)</td><td>リストの順番を混ぜる。<b>返さず、そのリスト自体を書きかえる</b></td><td class="ex">[1,2,3,4,5] <span class="arrow">→</span> [4,3,1,5,2]</td></tr>
+        <tr><td class="sig">random.seed(n)</td><td>乱数の「種」を固定する。<b>毎回まったく同じ順</b>で出るようになる</td><td class="ex">seed(42) <span class="dim">→ 動作確認に便利</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>つまずきやすい点</h2>
+      <ol class="traps">
+        <li><b>1行目の <code>import random</code> を忘れる。</b>　書かずに使うと <code>NameError</code>。毎回いちばん上に書く。</li>
+        <li><b><code>random.</code> を省略できない。</b>　<code>randint(1,6)</code> だけではエラー。<code>random.randint(1,6)</code> と書く。</li>
+        <li><b><code>randint</code> は b を含み、<code>randrange</code> は含まない。</b>　サイコロは <code>randint(1,6)</code>、添え字は <code>randrange(0,len(a))</code>。</li>
+        <li><b><code>choices</code> は1個でもリストで返る。</b>　<code>choices(a,k=1)</code> は <code>[7]</code>。中身が欲しいときは <code>[0]</code> を付ける。</li>
+        <li><b><code>shuffle</code> には戻り値がない。</b>　<code>a = random.shuffle(a)</code> と書くと <code>a</code> が <code>None</code> になる。<code>random.shuffle(a)</code> だけでよい。</li>
+      </ol>
+    </section>
+    <section>
+      <h2>使用例</h2>
+      <p class="ex-label">サイコロを2個ふる</p>
+<pre><span class="c">import random</span>
+a = random.randint(1, 6)
+b = random.randint(1, 6)
+print(a, b, a + b)</pre>
+      <p class="ex-label">じゃんけんの手を1つ決める</p>
+<pre>te = ["グー", "チョキ", "パー"]
+print(random.choice(te))</pre>
+      <p class="ex-label">当たりにくい景品をつくる</p>
+<pre>mono  = [100, 500, 10000]
+omomi = [ 80,  19,     1]   <span class="c"># 合計100でなくてよい</span>
+kekka = random.choices(mono, weights=omomi, k=1)
+print(kekka[0])</pre>
+      <p class="ex-label">席順をシャッフルする</p>
+<pre>seki = [1, 2, 3, 4, 5]
+random.shuffle(seki)
+print(seki)</pre>
+    </section>
+  </div>
+
+  <div class="closing">
+    <b>コンピュータの乱数は「擬似乱数」。</b>　本当にでたらめな数ではなく、ある「種（seed）」から計算式で次々に作られた数の列です。だから <code>random.seed(42)</code> と書いてから実行すると、何度やってもまったく同じ数が同じ順で出てきます。ふだんは時刻などから種が自動で決まるため、毎回ちがう結果に見えます。プログラムが正しく動くか確かめたいときは、わざと種を固定すると比べやすくなります。
+  </div>
+  <footer>情報Ⅰ　プログラミング　／　Python 3</footer>
+  <div data-chara="uni-doudatta" data-size="150"></div>
+</div>
+<script src="../../assets/kyozai-chara.js" data-pos="right"></script>
+</body>
+</html>
